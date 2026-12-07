@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>스팟용접 조건 자동조회 시스템</title>
+<link rel="stylesheet" href="style.css">
+<!-- 3D 미리보기용 - 인터넷 없이도 되게 로컬에 내려받아 번들(vendor/)한다.
+     three@0.128.0 UMD 빌드 + 구버전 예제 로더(전역 THREE.* 방식, ES 모듈 아님). -->
+<script src="vendor/three.min.js"></script>
+<script src="vendor/STLLoader.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+</head>
+<body>
+<!-- 프로그램 실행(부팅) 스플래시 - CATIA 같은 무거운 소프트웨어가 뜰 때
+     로고부터 보여주는 것처럼, 앱 초기화(테마/서버 상태 등 로드)가 끝날
+     때까지 이 화면을 덮어둔다. 테마와 무관하게 항상 같은 톤(어두운
+     배경)을 쓴다 - 튜토리얼 오버레이와 같은 이유(브랜딩 화면이라 테마를
+     안 탄다). app.js의 dismissAppSplash()가 초기화 완료 후 걷어낸다. -->
+<div id="app-splash">
+  <img class="app-splash-logo-dark" src="ajin_logo_dark.png" alt="">
+  <img class="app-splash-logo-light" src="ajin_logo.png" alt="">
+  <div id="app-splash-title">SPOT_WELDING</div>
+</div>
+<div id="app-shell">
+
+  <!-- 타이틀바 -->
+  <div id="title-bar">
+    <div id="title-bar-drag" class="pywebview-drag-region">
+      <img id="title-bar-icon" src="icon.png" alt="">
+      <span id="title-bar-text">스팟용접 조건 자동조회 시스템</span>
+    </div>
+    <div id="title-bar-controls">
+      <button class="tb-btn" id="tb-minimize" title="최소화">
+        <svg viewBox="0 0 10 10"><line x1="1" y1="5" x2="9" y2="5"/></svg>
+      </button>
+      <button class="tb-btn" id="tb-maximize" title="최대화">
+        <svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none"/></svg>
+      </button>
+      <button class="tb-btn tb-close" id="tb-close" title="닫기">
+        <svg viewBox="0 0 10 10"><line x1="0.5" y1="0.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="0.5" x2="0.5" y2="9.5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="body-row">
+
+    <!-- 사이드바 -->
+    <div id="sidebar">
+      <button class="nav-btn active" data-page="generate" title="용접조건표 생성">
+        <svg viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M4 8h16"/><path d="M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M10 13l1.8 1.8L15 11.5"/></svg>
+        <span>생성</span>
+      </button>
+      <button class="nav-btn" data-page="log" title="실행 로그">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
+        <span>실행<br>로그</span>
+        <span class="live-dot" id="log-live-dot" hidden></span>
+      </button>
+      <button class="nav-btn" data-page="upload" title="과거조건표 업로드">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12M12 3l-4 4M12 3l4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span>업로드</span>
+      </button>
+
+      <div class="sidebar-spacer"></div>
+
+      <button class="circle-btn" id="theme-btn" title="테마 전환">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="circle-btn" id="help-btn" title="화면 설명">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2-2.4 3.7" stroke-linecap="round"/><circle cx="12" cy="17" r="0.6" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+
+    <!-- 콘텐츠 -->
+    <div id="content">
+      <div id="content-header">
+        <img src="ajin.png" alt="Ajin">
+        <div>
+          <div id="content-title">스팟용접 조건 자동조회 시스템</div>
+          <div id="content-subtitle"></div>
+        </div>
+      </div>
+
+      <!-- 생성 탭 -->
+      <div id="page-generate">
+
+        <div class="card" id="doc-input-card">
+          <div class="card-title">대상 도면 입력</div>
+
+          <div class="field-row field-row-grow">
+            <div class="field-label">도면<div class="field-label-ext">(.igs, .iges)</div></div>
+            <div class="drop-zone" id="dz-doc" data-kind="doc" tabindex="0">
+              <svg viewBox="0 0 24 24"><path d="M12 3v12M12 3l-4 4M12 3l4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              <span class="dz-placeholder">파일을 끌어다 놓거나 클릭해서 선택하세요</span>
+            </div>
+            <button class="browse-btn" data-browse="doc">찾아보기</button>
+          </div>
+
+          <!-- 사양표는 도면마다 따로 매칭한다(실제로 요청받음 - 도면 여러 개를
+               같이 돌릴 때 사양표가 서로 섞이면 안 됨). state.doc이 바뀔 때마다
+               app.js의 renderDocSpecRows()가 도면 하나당 한 줄씩 여기 채운다. -->
+          <div class="field-row field-row-grow" style="align-items:stretch">
+            <div class="field-label" style="padding-top:8px">사양표<div class="field-label-ext">(.xlsx, .png, .jpg 등)</div></div>
+            <div id="doc-spec-rows"></div>
+          </div>
+
+          <div class="field-row field-row-grow">
+            <div class="field-label">과거용접조건표<div class="field-label-ext">(.xlsx)</div></div>
+            <div class="drop-zone" id="dz-condition" data-kind="condition" tabindex="0">
+              <svg viewBox="0 0 24 24"><path d="M12 3v12M12 3l-4 4M12 3l4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              <span class="dz-placeholder">비워두면 저장된 폴더의 조건표를 자동으로 씁니다</span>
+            </div>
+            <button class="browse-btn" data-browse="condition">찾아보기</button>
+          </div>
+        </div>
+
+        <!-- 반복 처리할 때 매번 찾아보기 안 하고 클릭 한 번으로 도면을 다시 채우는 용도 -->
+        <div class="card" id="recent-docs-card" hidden>
+          <div class="card-title">최근 실행한 파일</div>
+          <div id="recent-docs-list"></div>
+        </div>
+
+
+        <div class="card">
+          <div class="field-row" style="margin-bottom:0">
+            <div class="field-label" style="flex-basis:90px">저장 폴더:</div>
+            <div class="drop-zone" id="dz-output" data-kind="output" style="border-style:solid; cursor:pointer;">
+              <span class="dz-placeholder" id="output-dir-text">output</span>
+            </div>
+            <button class="browse-btn" data-browse="output">폴더 선택</button>
+          </div>
+        </div>
+
+        <!-- Tesseract가 이미 설치되어 있으면 checkTesseract()가 그냥 숨겨둔다 -
+             사양표를 항상 엑셀로만 넣는 담당자는 평소엔 볼 일이 없는 카드다. -->
+        <div class="card" id="tesseract-setup" hidden>
+          <div class="status-row">
+            <span class="status-dot checking" id="tesseract-status-dot"></span>
+            <span class="status-text" id="tesseract-status-text">Tesseract OCR 상태 확인 중...</span>
+            <button class="browse-btn" id="tesseract-install-btn" style="min-width:100px">설치</button>
+          </div>
+        </div>
+
+        <div id="bottom-row">
+          <button id="run-btn">실행</button>
+          <button id="cancel-btn" disabled>취소</button>
+          <button id="reset-btn">전체 설정 초기화</button>
+        </div>
+
+      </div>
+
+      <!-- 실행 로그 탭 -->
+      <div id="page-log" hidden>
+
+        <!-- 3D 미리보기 - 실행 시작하자마자 이 자리를 잡아두고(스플래시),
+             IGES 분석이 끝나는 즉시(캡처/저장 기다리지 않고) 실제 형상으로
+             바뀐다 - 예전엔 준비될 때까지 통째로 숨겨져 있어서 화면
+             위쪽이 비었다가 갑자기 훅 밀리는 느낌이었다. -->
+        <div id="log-preview" hidden>
+          <canvas id="viewer-canvas"></canvas>
+          <div id="viewer-splash"><img src="ajin.png" alt=""></div>
+          <div id="viewer-status">불러오는 중...</div>
+        </div>
+
+        <div class="focus-wrap">
+
+          <div class="stepper" id="log-stepper">
+            <div class="step" data-step="0"><div class="step-circle">1</div><div class="step-label">판넬 모양 분석</div></div>
+            <div class="step-connector" data-conn="0"></div>
+            <div class="step" data-step="1"><div class="step-circle">2</div><div class="step-label">용접점 분석</div></div>
+            <div class="step-connector" data-conn="1"></div>
+            <div class="step" data-step="2"><div class="step-circle">3</div><div class="step-label">판넬 캡처</div></div>
+            <div class="step-connector" data-conn="2"></div>
+            <div class="step" data-step="3"><div class="step-circle">4</div><div class="step-label">조건표 생성</div></div>
+          </div>
+
+          <div class="focus-summary">
+            <div class="progress-bar">
+              <div class="progress-bar-fill" id="log-progress-fill"></div>
+              <div class="progress-bar-percent" id="log-percent">0<span>%</span></div>
+            </div>
+            <div class="focus-doc" id="log-doc-label">아직 실행한 작업이 없습니다</div>
+          </div>
+
+          <!-- 도면을 2개 이상 동시에 돌릴 때만 보임(app.js renderDocList) -
+               위 스테퍼/진행바는 이 중 "포커스한" 도면 하나만 보여준다. -->
+          <div id="doc-progress-list" hidden></div>
+
+          <div id="log-bottom-row">
+            <button id="open-report-btn" disabled>용접조건표 열기</button>
+            <button id="open-folder-btn" disabled>결과 폴더 열기</button>
+          </div>
+
+          <button class="focus-toggle" id="log-toggle-btn"><span id="log-toggle-label">상세 로그 접기</span> <span id="log-toggle-arrow">▴</span></button>
+          <div class="focus-log" id="log-detail">
+            <div id="log-view"></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 업로드 탭 -->
+      <div id="page-upload" hidden>
+
+        <div class="status-row">
+          <span class="status-dot" id="upload-status-dot"></span>
+          <span class="status-text" id="upload-status-text">서버 상태 확인 중...</span>
+          <button class="browse-btn" id="upload-refresh-btn" style="min-width:120px">새로고침</button>
+        </div>
+
+        <div class="card" id="upload-diag-card">
+          <div class="card-title">1. 파일 선택 + 진단</div>
+
+          <div class="field-row">
+            <div class="field-label" style="flex-basis:90px">조건표 파일:</div>
+            <div class="drop-zone" id="dz-upload" data-kind="upload" tabindex="0">
+              <svg viewBox="0 0 24 24"><path d="M12 3v12M12 3l-4 4M12 3l4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              <span class="dz-placeholder">과거 조건표 엑셀(.xlsx) 파일을 끌어다 놓거나 클릭해서 선택하세요</span>
+            </div>
+            <button class="browse-btn" data-browse="upload">찾아보기</button>
+          </div>
+
+          <div class="field-row" style="margin-bottom:10px">
+            <button id="upload-diagnose-btn" disabled>진단</button>
+          </div>
+
+          <div id="upload-diag-output" class="log-box">진단 결과가 여기 표시됩니다.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">2. 확인 후 넣기</div>
+
+          <div class="field-row">
+            <div class="field-label" style="flex-basis:110px; white-space:nowrap">차종·부위 이름:</div>
+            <input type="text" id="upload-drawing-text" class="text-input"
+                   placeholder="예: LX3 EXTN, CN8 QTR ...">
+          </div>
+
+          <label class="checkbox-row" id="upload-replace-row">
+            <input type="checkbox" id="upload-replace-check" disabled>
+            <span>같은 차종·부위로 이미 올라간 실측 데이터를 지우고 이걸로 교체(개정본)</span>
+          </label>
+
+          <div class="field-row" style="margin-top:10px; margin-bottom:0">
+            <button id="upload-commit-btn" disabled>서버에 넣기</button>
+          </div>
+
+          <div class="status-text" id="upload-commit-status" style="margin-top:8px"></div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- 화면 설명 오버레이 - '?' 버튼으로 연다 (gui/tutorial_overlay.py의 웹 버전) -->
+<div id="tutorial-overlay" hidden>
+  <div id="tutorial-highlight"></div>
+  <div id="tutorial-callout"></div>
+  <div id="tutorial-nav">
+    <button class="tutorial-nav-btn" id="tutorial-prev">&lt; 이전</button>
+    <span id="tutorial-counter"></span>
+    <button class="tutorial-nav-btn" id="tutorial-next">다음 &gt;</button>
+  </div>
+  <button id="tutorial-close">✕ 닫기</button>
+</div>
+
+<!-- 커스텀 경고창 - 브라우저 기본 alert()는 OS 네이티브 스타일이라 앱
+     디자인과 안 어울린다는 지적에 따라 카드/버튼 스타일에 맞춘 자체 모달로
+     대체(gui/web/app.js showAlert()). -->
+<div id="alert-modal-overlay" hidden>
+  <div id="alert-modal-card" role="alertdialog" aria-modal="true">
+    <div id="alert-modal-top">
+      <div id="alert-modal-icon">!</div>
+      <div id="alert-modal-body">
+        <div id="alert-modal-title"></div>
+        <div id="alert-modal-message"></div>
+      </div>
+    </div>
+    <div id="alert-modal-actions">
+      <button id="alert-modal-ok">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 사양표 캡처 이미지 크게 보기 - 칩 썸네일이 너무 작아서 내용이 안 보인다는
+     지적에 따라 클릭하면 원본 크기로 띄운다(gui/web/app.js openImageLightbox). -->
+<div id="image-lightbox" hidden>
+  <img id="image-lightbox-img" src="" alt="">
+  <button id="image-lightbox-close" aria-label="닫기">✕</button>
+</div>
+
+<script src="ajin_shape.js"></script>
+<script src="ajin_shape_outline.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

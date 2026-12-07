@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>과거 용접조건표 등록</title>
+<style>
+  :root{
+    --ground:#EDF0F2; --surface:#fff; --surface-2:#F5F7F9;
+    --ink:#11171C; --ink-2:#33414D; --muted:#5C6773;
+    --rule:#D2DAE1; --accent:#0B6E8C; --accent-soft:#E2F0F5;
+    --good:#146B3A; --good-soft:#E1F0E6;
+    --warn:#8F5406; --warn-soft:#FAEEDC;
+    --bad:#8F2038;  --bad-soft:#FAE6EA;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ground);color:var(--ink);
+       font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+       font-size:15px;line-height:1.7}
+  .wrap{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+  .sub{color:var(--muted);margin:0 0 28px;font-size:14px}
+  .mono{font-family:Consolas,"D2Coding",monospace;font-variant-numeric:tabular-nums}
+
+  #drop{border:2px dashed var(--rule);border-radius:6px;background:var(--surface);
+        padding:52px 20px;text-align:center;cursor:pointer;transition:.15s}
+  #drop:hover,#drop.over{border-color:var(--accent);background:var(--accent-soft)}
+  #drop .big{font-size:18px;font-weight:600;margin-bottom:6px}
+  #drop .small{color:var(--muted);font-size:13.5px}
+  input[type=file]{display:none}
+
+  .card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;
+        padding:20px 22px;margin-top:22px}
+  .card h2{font-size:17px;margin:0 0 14px}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12.5px;white-space:nowrap;width:34%}
+  td.num{text-align:right;font-family:Consolas,monospace}
+  tr:last-child th,tr:last-child td{border-bottom:none}
+
+  .msg{border-radius:5px;padding:12px 14px;margin:10px 0;font-size:14px}
+  .msg.err {background:var(--bad-soft); border-left:3px solid var(--bad);  color:var(--bad)}
+  .msg.warn{background:var(--warn-soft);border-left:3px solid var(--warn); color:var(--warn)}
+  .msg.ok  {background:var(--good-soft);border-left:3px solid var(--good); color:var(--good)}
+
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 5px}
+  input[type=text]{width:100%;padding:9px 11px;border:1px solid var(--rule);
+                   border-radius:5px;font-size:15px;font-family:inherit;background:var(--surface)}
+  .checkline{display:flex;align-items:flex-start;gap:8px;margin-top:14px;font-size:14px}
+  .checkline input{margin-top:5px}
+
+  button{font-family:inherit;font-size:15px;font-weight:600;padding:11px 22px;
+         border:none;border-radius:5px;cursor:pointer}
+  .primary{background:var(--accent);color:#fff}
+  .primary:hover{background:#095b74}
+  .primary:disabled{background:var(--rule);color:var(--muted);cursor:not-allowed}
+  .ghost{background:transparent;color:var(--muted);border:1px solid var(--rule)}
+  .row{display:flex;gap:10px;margin-top:20px;align-items:center}
+  .spin{color:var(--muted);font-size:14px}
+  .danger{color:var(--bad);background:none;border:none;cursor:pointer;font-size:13px;padding:2px 6px}
+  .danger:hover{text-decoration:underline}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>과거 용접조건표 등록</h1>
+  <p class="sub">엑셀 파일을 끌어다 놓으면 어떻게 들어갈지 먼저 보여드립니다. 확인하신 뒤에 넣습니다.
+    &nbsp;<a href="#" id="apiKeyLink" style="color:var(--accent)">사원번호 설정</a></p>
+
+  <div id="drop">
+    <div class="big">여기에 엑셀 파일을 끌어다 놓으세요</div>
+    <div class="small">또는 클릭해서 선택 &middot; .xlsx / .xlsm</div>
+    <input type="file" id="file" accept=".xlsx,.xlsm">
+  </div>
+
+  <div id="out"></div>
+
+  <div class="card" style="margin-top:36px">
+    <h2>지금까지 등록된 조건표</h2>
+    <div id="list" class="spin">불러오는 중...</div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const drop = $('#drop'), fileInput = $('#file'), out = $('#out');
+let pending = null;
+
+// ── 사원번호 (2026-09-03 API 키로 도입 → 2026-09-07 사원번호로 교체) ────
+// 도경님 결정(편의성 우선, 보안 약화 감수 - §대화 2026-09-07,
+// claude/다펄스_필터_구현_20260903.md §6-5 참고): 발급받아야 하는 API 키
+// 대신, 이미 다들 아는 사원번호를 그대로 쓴다 - 검증이 아니라 식별용이다.
+// 브라우저 로컬 저장소에 넣어둔다 - 매번 입력하지 않게. 이 페이지(/)는 인증
+// 없이도 항상 열리지만, 안의 fetch 호출들(진단/넣기/재학습/목록/삭제)은
+// 서버가 사원번호를 요구하기 시작하면(유예기간 이후) 있어야 통과한다.
+const EMPLOYEE_NO_STORAGE = 'sw_employee_no';
+
+function getEmployeeNo(){
+  try { return localStorage.getItem(EMPLOYEE_NO_STORAGE) || ''; } catch(e){ return ''; }
+}
+function setEmployeeNo(v){
+  try { localStorage.setItem(EMPLOYEE_NO_STORAGE, (v || '').trim()); } catch(e){}
+}
+function promptEmployeeNo(msg){
+  const v = window.prompt(msg, getEmployeeNo());
+  if (v !== null) setEmployeeNo(v);
+  return getEmployeeNo();
+}
+
+$('#apiKeyLink').onclick = e => {
+  e.preventDefault();
+  promptEmployeeNo('사원번호를 입력하세요. 비워두면 유예기간 중에는 계속 쓸 수 있습니다:');
+};
+
+// fetch()를 감싸서 X-Employee-No 헤더를 붙인다. 서버가 401(사원번호 없음)로
+// 답하면 한 번 물어보고 그 값으로 다시 시도한다 - 유예기간이 끝나 갑자기
+// 막혔을 때 사용자가 콘솔을 몰라도 바로 알아채고 넣을 수 있게 하기 위함.
+async function authFetch(url, options){
+  options = options || {};
+  const headers = Object.assign({}, options.headers || {});
+  const no = getEmployeeNo();
+  if (no) headers['X-Employee-No'] = no;
+  let r = await fetch(url, Object.assign({}, options, {headers}));
+  if (r.status === 401){
+    const newNo = promptEmployeeNo('사원번호가 필요합니다. 입력해주세요:');
+    if (newNo){
+      const headers2 = Object.assign({}, options.headers || {}, {'X-Employee-No': newNo});
+      r = await fetch(url, Object.assign({}, options, {headers: headers2}));
+    }
+  }
+  return r;
+}
+
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove('over');
+  if (e.dataTransfer.files.length) send(e.dataTransfer.files[0]);
+};
+fileInput.onchange = () => { if (fileInput.files.length) send(fileInput.files[0]); };
+
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function send(file){
+  out.innerHTML = '<div class="card"><span class="spin">읽는 중... ' + esc(file.name) + '</span></div>';
+  const fd = new FormData(); fd.append('file', file);
+  let d;
+  try {
+    const r = await authFetch('/upload/diagnose', {method:'POST', body:fd});
+    d = await r.json();
+  } catch (e) {
+    out.innerHTML = '<div class="card"><div class="msg err">서버에 연결하지 못했습니다: ' + esc(e) + '</div></div>';
+    return;
+  }
+  render(d, file.name);
+}
+
+function render(d, fname){
+  let h = '<div class="card"><h2>' + esc(d.filename || fname) + '</h2>';
+
+  (d.errors || []).forEach(e => h += '<div class="msg err">✕ ' + esc(e) + '</div>');
+  if (!d.ok){ h += '</div>'; out.innerHTML = h; pending = null; return; }
+
+  (d.warnings || []).forEach(w => h += '<div class="msg warn">! ' + esc(w) + '</div>');
+  h += '<div class="msg ok">✓ ' + d['들어갈_행'] + '건을 넣을 수 있습니다</div>';
+
+  h += '<table>';
+  h += row('읽은 행', d['읽은_행'] + '행');
+  h += row('넣을 행', '<b>' + d['들어갈_행'] + '행</b>');
+  if (d['제외'] && Object.keys(d['제외']).length)
+    h += row('제외', Object.entries(d['제외']).map(([k,v]) => esc(k)+' '+v+'건').join(' / '));
+  if (d['양식'])
+    h += row('인식한 양식', Object.entries(d['양식']).map(([k,v]) => esc(k)+' 시트 '+v+'개').join(' / '));
+  const v = d['값범위'] || {};
+  ['전류_kA','시간_CY','스퀴즈_CY'].forEach(k => {
+    if (v[k]) h += row(k.replace('_',' '), v[k].min + ' ~ ' + v[k].max + '  <span style="color:var(--muted)">(' + v[k].n + '건)</span>');
+  });
+  h += '</table>';
+
+  if ((d['이상치_샘플'] || []).length){
+    h += '<div class="hint">제외된 이상치 예시: ' +
+         d['이상치_샘플'].map(o => '타점 ' + esc(o['타점']) + ' 전류 ' + o['전류'] + ' 시간 ' + o['시간']).join(' / ') +
+         '</div>';
+  }
+
+  h += '<label for="drawing">차종 · 부위 이름 (조건표를 구분하는 이름입니다)</label>';
+  h += '<input type="text" id="drawing" value="' + esc(d.drawing) + '">';
+  h += '<label for="user">올린 사람 (선택)</label>';
+  h += '<input type="text" id="user" placeholder="이름">';
+
+  if ((d['기존'] || []).length){
+    h += '<div class="checkline"><input type="checkbox" id="replace">' +
+         '<label for="replace" style="margin:0;color:var(--ink)">' +
+         '같은 이름으로 이미 들어간 ' + d['기존'].reduce((a,b)=>a+b.n_rows,0) + '건을 지우고 새로 넣기 ' +
+         '<span style="color:var(--muted)">(개정본일 때 선택하세요. 실사용 중 쌓인 기록은 안 지웁니다)</span>' +
+         '</label></div>';
+  }
+
+  h += '<div class="row"><button class="primary" id="go">DB에 넣기</button>' +
+       '<button class="ghost" id="cancel">취소</button>' +
+       '<span class="spin" id="stat"></span></div>';
+  h += '</div>';
+  out.innerHTML = h;
+  pending = d;
+
+  $('#cancel').onclick = () => { out.innerHTML=''; pending=null; };
+  $('#go').onclick = commit;
+}
+
+function row(k, v){ return '<tr><th>' + esc(k) + '</th><td>' + v + '</td></tr>'; }
+
+async function commit(){
+  const btn = $('#go'), stat = $('#stat');
+  btn.disabled = true; stat.textContent = '넣는 중...';
+  const body = {
+    token: pending.token,
+    drawing: $('#drawing').value,
+    user_name: $('#user').value,
+    replace: $('#replace') ? $('#replace').checked : false,
+  };
+  let r;
+  try {
+    r = await (await authFetch('/upload/commit', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)})).json();
+  } catch (e) {
+    stat.textContent=''; btn.disabled=false;
+    out.insertAdjacentHTML('beforeend', '<div class="msg err">' + esc(e) + '</div>');
+    return;
+  }
+  if (!r.ok){
+    stat.textContent=''; btn.disabled=false;
+    out.insertAdjacentHTML('beforeend', '<div class="msg err">✕ ' + esc(r.error) + '</div>');
+    return;
+  }
+  out.innerHTML = '<div class="card"><div class="msg ok">✓ ' + r.inserted + '건을 넣었습니다' +
+    (r.removed ? ' (기존 ' + r.removed + '건 삭제)' : '') +
+    '</div><p class="hint">전체 ' + r.total_records + '건이 되었습니다. ' +
+    '새 데이터를 모델에 반영하려면 재학습이 필요합니다 &mdash; 매일 새벽 2시에 자동으로 돌지만, ' +
+    '지금 바로 반영하려면 아래 버튼을 누르세요.</p>' +
+    '<div class="row"><button class="primary" id="retrain">지금 재학습</button>' +
+    '<span class="spin" id="rstat"></span></div></div>';
+  $('#retrain').onclick = async e => {
+    e.target.disabled = true; $('#rstat').textContent = '학습 중... (1분 정도 걸립니다)';
+    try {
+      const j = await (await authFetch('/retrain', {method:'POST'})).json();
+      $('#rstat').innerHTML = j.trained
+        ? '<span style="color:var(--good)">✓ ' + j.n_rows + '건으로 재학습 완료</span>'
+        : '<span style="color:var(--bad)">' + esc(j.reason || '실패') + '</span>';
+    } catch (err) { $('#rstat').textContent = '실패: ' + err; }
+  };
+  pending = null;
+  loadList();
+}
+
+async function loadList(){
+  const el = $('#list');
+  try {
+    const d = await (await authFetch('/upload/list')).json();
+    if (!d.files.length){ el.innerHTML = '<span class="spin">아직 등록된 조건표가 없습니다.</span>'; return; }
+    let h = '<table><tr><th style="width:auto">차종 · 부위</th><th>파일</th><th>건수</th><th>등록</th><th></th></tr>';
+    d.files.forEach(f => {
+      const mismatch = f.actual_rows !== f.n_rows;
+      h += '<tr><td><b>' + esc(f.drawing) + '</b></td>' +
+           '<td style="color:var(--muted);font-size:12.5px">' + esc(f.filename) + '</td>' +
+           '<td class="num">' + f.n_rows +
+             (mismatch ? ' <span style="color:var(--warn)">(현재 ' + f.actual_rows + ')</span>' : '') + '</td>' +
+           '<td style="color:var(--muted);font-size:12.5px">' + esc((f.uploaded_at||'').slice(0,10)) +
+             (f.uploaded_by ? '<br>' + esc(f.uploaded_by) : '') + '</td>' +
+           '<td><button class="danger" data-id="' + f.id + '">삭제</button></td></tr>';
+    });
+    h += '</table><p class="hint">전체 ' + d.total_records + '건</p>';
+    el.innerHTML = h;
+    el.querySelectorAll('.danger').forEach(b => b.onclick = async () => {
+      if (!confirm('이 조건표에서 들어간 실측 데이터를 전부 지웁니다. 계속할까요?')) return;
+      const j = await (await authFetch('/upload/delete', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({id: Number(b.dataset.id)})})).json();
+      alert(j.ok ? (j.filename + '\n' + j.deleted_records + '건을 지웠습니다.') : ('실패: ' + j.error));
+      loadList();
+    });
+  } catch (e) { el.innerHTML = '<span class="spin">목록을 불러오지 못했습니다.</span>'; }
+}
+loadList();
+</script>
+</body>
+</html>

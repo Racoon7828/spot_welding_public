@@ -1,0 +1,9 @@
+{
+  "_설명": "이 파일을 db_config.json 으로 복사한 뒤 값을 채우세요. db_config.json 은 git에 안 올라갑니다.",
+  "host": "127.0.0.1",
+  "port": 3306,
+  "user": "spot",
+  "password": "여기에_비밀번호",
+  "database": "spot_welding",
+  "charset": "utf8mb4"
+}

@@ -1,0 +1,4 @@
+{
+  "_설명": "사원번호 - 팀 서버 접속용(2026-09-07부터, 기존 API 키 대체). server_config.local.json 으로 복사한 뒤 employee_no 값만 채우세요. 이 파일(local.json)은 git에 안 올라갑니다.",
+  "employee_no": ""
+}

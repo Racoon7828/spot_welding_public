@@ -1,0 +1,8 @@
+# 팀 서버(도경님 PC에서 실행) 전용 의존성.
+#   pip install -r requirements.txt
+flask
+pandas
+scikit-learn
+joblib
+PyMySQL        # MariaDB 드라이버. 순수 파이썬이라 컴파일러 없이 pip으로 바로 깔린다
+               # (mysqlclient는 Windows에서 빌드 도구를 요구해서 안 씀)

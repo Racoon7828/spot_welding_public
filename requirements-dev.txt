@@ -1,0 +1,4 @@
+# 개발/빌드 전용. 배포되는 exe에는 들어가지 않는다.
+-r requirements.txt
+
+pyinstaller     # exe 빌드

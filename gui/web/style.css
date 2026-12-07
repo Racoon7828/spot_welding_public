@@ -1,0 +1,1147 @@
+/* 다크/라이트 둘 다 지원한다. 색 팔레트는 기존 PySide6 버전 재설계 때 정한
+   값을 그대로 가져왔다(gui/resources/style_dark.qss, style_light.qss 참고)
+   - 두 GUI가 같은 앱처럼 보여야 하니까. 테마 전환은 <html>의
+   data-theme="light"/"dark" 속성으로 하고(app.js의 applyTheme), 값이 없으면
+   다크가 기본이다. 컴포넌트 규칙은 항상 var(--토큰)만 쓰고 색 리터럴을 직접
+   쓰지 않는다 - 그래야 여기 두 블록만 보면 테마별로 뭐가 다른지 한눈에 보인다. */
+:root {
+  --bg: #14171c;
+  --surface: #1b1f27;
+  --surface-2: #20242d;
+  --sunken: #101318;
+  /* 사이드바/타이틀바(--bg)와 카드(--surface) 사이 중간 톤 - 메인 화면이
+     사이드바랑 완전히 같은 색이라 구역이 안 갈라져 보였다(실제로
+     지적받음). 카드보다는 옅게, --bg보다는 살짝 밝게. */
+  --content-bg: #171b21;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --ink: #eef1f5;
+  --ink-2: #d7dce3;
+  --muted: #9aa3b0;
+  --faint: #737c8a;
+  --accent: #79c3d6;
+  --accent-tint: rgba(121, 195, 214, 0.14);
+  --accent-tint-weak: rgba(121, 195, 214, 0.08);
+  /* 카드 왼쪽 강조선 전용 색 - 다크는 accent(하늘색)와 겹쳐서 안 도드라진다는
+     지적을 받아 옛 QSS의 남색(#4c6ea6)으로 바꿨는데, 그것도 카드 배경(짙은
+     남색조) 위에서 너무 밝다는 지적을 받아 실행 버튼과 같은 --navy로
+     더 차분하게 낮췄다. */
+  --card-accent: var(--navy);
+  /* 스테퍼 "진행중" 전용 색 - 다크는 accent(청록)를 그대로 쓴다. 라이트는
+     아래 블록에서 accent(골드)와 다른 색을 따로 준다 - 라이트 테마는
+     골드를 실행 버튼/저장 버튼/폴더 버튼에도 이미 쓰고 있어서, 스테퍼
+     활성 단계까지 같은 골드면 화면의 다른 골드 요소들과 섞여 안
+     도드라진다(실제로 지적받음). */
+  --step-active: var(--accent);
+  --step-active-tint: var(--accent-tint-weak);
+  --progress-gradient: linear-gradient(90deg, #3f7fa8, #79c3d6 55%, #9adcec);
+  --navy: #2a3a5f;
+  --navy-hover: #3a4d78;
+  --ok: #57b98a;
+  --ok-tint: rgba(87, 185, 138, 0.1);
+  --warn: #d7a23f;
+  --warn-tint: rgba(215, 162, 63, 0.12);
+  --err: #dd6a63;
+  --err-tint: rgba(221, 106, 99, 0.1);
+  --radius: 10px;
+  --radius-lg: 12px;
+
+  --hairline-hover: rgba(255, 255, 255, 0.06);
+  --tb-hover-bg: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(255, 255, 255, 0.28);
+  --btn-hover-bg: #262b35;
+  --dash-border: rgba(255, 255, 255, 0.18);
+  --disabled-bg: rgba(255, 255, 255, 0.03);
+
+  /* 주 버튼(실행/서버에 넣기) - 다크는 남색 채움+흰 글자, 라이트는 골드
+     채움+짙은 글자로 아예 배색이 바뀐다(style_light.qss 실측) - 그래서
+     accent 색만 바꿔서는 재현이 안 되고 별도 토큰이 필요하다. */
+  --primary-fill: var(--navy);
+  --primary-fill-hover: var(--navy-hover);
+  --primary-text: #ffffff;
+  --primary-fill-disabled: rgba(42, 58, 95, 0.55);
+  --primary-text-disabled: rgba(255, 255, 255, 0.55);
+
+  --cancel-text: #ec9891;
+  --cancel-border: rgba(221, 106, 99, 0.55);
+  --cancel-hover-bg: rgba(221, 106, 99, 0.12);
+
+  --report-fill: #d99a3d;
+  --report-fill-hover: #e5aa54;
+  --report-text: #221a09;
+  --folder-text: #d99a3d;
+  --folder-border: #d99a3d;
+  --folder-hover-bg: rgba(217, 154, 61, 0.15);
+
+  --viewer-bg: #14171c;
+}
+
+:root[data-theme="light"] {
+  /* 자체적으로 이것저것 바꿔본 게 다 별로라(실제로 지적받음: "별론데") -
+     아무 색이나 더 시도하는 대신 실제로 검증된 팔레트를 가져다 썼다.
+     Tailwind CSS의 Slate 스케일(공식 문서 기준, 2026-09 확인) 그대로:
+     50 #F8FAFC / 100 #F1F5F9 / 200 #E2E8F0 / 300 #CBD5E1 / 400 #94A3B8 /
+     500 #64748B / 700 #334155 / 900 #0F172A. 흰 카드가 회색 배경 위에
+     뜨는 흔한 구성(사이드바/메인 배경은 slate-200·100, 카드는 흰색)으로
+     되돌리되, 이번엔 톤 자체를 실제 팔레트에서 가져와 근거 있게 잡았다. */
+  --bg: #e2e8f0;         /* slate-200 - 사이드바/타이틀바 */
+  --surface: #ffffff;    /* 카드 */
+  --surface-2: #f1f5f9;  /* slate-100 - 카드 안 "들어간" 요소(드롭존 등) */
+  --sunken: #e2e8f0;     /* slate-200 - 로그창처럼 더 들어간 요소 */
+  --content-bg: #f1f5f9; /* slate-100 - 메인 화면 배경(사이드바보다 살짝 밝게) */
+  /* 밝은 배경 위 어두운 선은 같은 alpha라도 다크 테마의 밝은 선보다
+     덜 도드라져 보인다(UI 리뷰에서 지적됨 - 카드 경계가 흐릿함) - 이미
+     다크(9%/16%)보다 높게 잡아뒀었는데 그래도 약해서 한 단계 더 올림. */
+  --line: rgba(51, 65, 85, 0.20);
+  --line-strong: rgba(51, 65, 85, 0.34);
+  --ink: #0f172a;        /* slate-900 */
+  --ink-2: #334155;      /* slate-700 */
+  /* 기존 slate-500/400은 흰 배경에서 흐릿하다는 지적이 반복돼서
+     (실제로 여러 번 지적받음) 한 단계씩 더 어둡게 - slate-600/500. */
+  --muted: #475569;      /* slate-600 */
+  --faint: #64748b;      /* slate-500 */
+  --accent: #b9791f;
+  --accent-tint: rgba(185, 121, 31, 0.14);
+  --accent-tint-weak: rgba(185, 121, 31, 0.08);
+  /* 아진 로고 아이콘의 실제 주황색(ajin.png에서 실측 - #fcaf17, 옛
+     QSS(style_light.qss)의 브랜드 골드와도 같은 값이다)과 정확히
+     맞춘다(실제로 요청받음) - --accent(#b9791f)는 버튼 등에 이미 쓰고
+     있어 살짝 톤을 낮춘 값이라 로고랑 나란히 두면 미묘하게 달랐다. */
+  --card-accent: #fcaf17;
+  --step-active: #2f6fb5;
+  --step-active-tint: rgba(47, 111, 181, 0.1);
+  /* 진행률 바만 노란색 그라데이션으로(실제로 요청받음) - 스테퍼는
+     골드가 다른 버튼들과 섞여서 파란색(--step-active)으로 뺐지만, 진행
+     바는 그것과 별개로 노란 계열을 원함. */
+  --progress-gradient: linear-gradient(90deg, #d98d1f, #f4a933 55%, #ffd873);
+  --navy: #2b3b61;
+  --navy-hover: #3a4d78;
+  --ok: #1f8a5c;
+  --ok-tint: rgba(31, 138, 92, 0.1);
+  --warn: #a66a1f;
+  --warn-tint: rgba(166, 106, 31, 0.1);
+  --err: #c0392b;
+  --err-tint: rgba(192, 57, 43, 0.1);
+
+  --hairline-hover: rgba(15, 23, 32, 0.05);
+  --tb-hover-bg: rgba(15, 23, 32, 0.05);
+  --border-hover: rgba(15, 23, 32, 0.28);
+  --btn-hover-bg: #f6f7f9;
+  --dash-border: rgba(15, 23, 32, 0.18);
+  --disabled-bg: rgba(15, 23, 32, 0.03);
+
+  --primary-fill: #FCAF17;
+  --primary-fill-hover: #f4a33a;
+  --primary-text: #14181f;
+  --primary-fill-disabled: rgba(252, 175, 23, 0.35);
+  --primary-text-disabled: rgba(20, 24, 31, 0.47);
+
+  --cancel-text: #c0392b;
+  --cancel-border: #c0392b;
+  --cancel-hover-bg: rgba(192, 57, 43, 0.05);
+
+  --report-fill: #e5aa54;
+  --report-fill-hover: #edbb70;
+  --report-text: #221a09;
+  --folder-text: #b9791f;
+  --folder-border: #d99a3d;
+  --folder-hover-bg: rgba(217, 154, 61, 0.1);
+
+  --viewer-bg: #d7dbe1;
+}
+
+* { box-sizing: border-box; }
+
+/* 스크롤바 - 안 건드리면 OS 기본(윈도우 밝은 회색+화살표 버튼)이 그대로
+   나와서 다크 테마에서 혼자 튀어 보였다(실제로 지적받음). WebView2는
+   Chromium 기반이라 -webkit-scrollbar로 테마 토큰에 맞춰 칠할 수 있다. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--border-hover); background-clip: padding-box; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-corner { background: transparent; }
+* { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
+
+/* --------------------------------------------------------- 부팅 스플래시 */
+/* 프로그램 실행 직후, 앱 초기화(테마/서버 상태 등)가 끝날 때까지 덮어두는
+   화면. CATIA 같은 소프트웨어 스플래시처럼 그라데이션 배경을 준다 -
+   다크는 짙은 남색 계열, 라이트는 노란색 계열(실제로 요청받음)로 테마를
+   탄다 - 그래서 글자색도 테마별로 맞춰 바꾼다(라이트의 노란 배경엔 밝은
+   글자가 안 보임). */
+#app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: linear-gradient(135deg, #0c0e12, #1b2230 45%, #101820 75%, #0c0e12);
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+:root[data-theme="light"] #app-splash {
+  background: linear-gradient(135deg, #fff3d6, #fcd979 45%, #f4a933 80%, #fff3d6);
+}
+#app-splash.hide { opacity: 0; pointer-events: none; }
+#app-splash img { width: 390px; height: auto; object-fit: contain; }
+#app-splash .app-splash-logo-light { display: none; }
+:root[data-theme="light"] #app-splash .app-splash-logo-dark { display: none; }
+:root[data-theme="light"] #app-splash .app-splash-logo-light { display: block; }
+#app-splash-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #eef1f5;
+  font-family: Consolas, "D2Coding", monospace;
+}
+:root[data-theme="light"] #app-splash-title { color: #3a2c05; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Malgun Gothic", "맑은 고딕", "Segoe UI", sans-serif;
+  font-size: 16px;
+  overflow: hidden;
+  user-select: none;   /* 데스크톱 앱 느낌 - 라벨/버튼 텍스트가 드래그로 선택되지 않게 */
+}
+
+input, textarea { user-select: text; }
+/* 로그 내용은 앱 느낌 위해 막아둔 전역 user-select: none의 예외 - 실행
+   로그/진단 결과처럼 복사해서 붙여넣을 일이 있는 텍스트라 드래그 선택이
+   돼야 한다(실제로 지적받음). */
+#log-view, .log-box { user-select: text; }
+
+button {
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 6px 14px;
+  min-height: 32px;
+}
+button:hover { border-color: var(--border-hover); background: var(--btn-hover-bg); }
+button:disabled { color: var(--faint); border-color: var(--line); cursor: default; }
+
+/* ------------------------------------------------------------ 앱 셸 */
+
+#app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* --------------------------------------------------------- 타이틀바 */
+
+#title-bar {
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;   /* Edge WebView2도 이 CSS 프로퍼티를 그대로 인식한다 */
+}
+
+#title-bar-drag {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  min-width: 0;
+  height: 100%;
+}
+
+#title-bar-icon { width: 14px; height: 14px; }
+#title-bar-text {
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#title-bar-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  -webkit-app-region: no-drag;
+}
+.tb-btn {
+  width: 46px;
+  height: 34px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.tb-btn:hover { background: var(--tb-hover-bg); }
+.tb-btn.tb-close:hover { background: #e81123; }
+.tb-btn svg { width: 10px; height: 10px; stroke: var(--muted); stroke-width: 1.3; fill: none; }
+.tb-btn.tb-close:hover svg { stroke: white; }
+
+/* ------------------------------------------------------------ 본문 */
+
+#body-row {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+/* --------------------------------------------------------- 사이드바 */
+
+#sidebar {
+  flex: 0 0 68px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0;
+  gap: 2px;
+  /* 타이틀바와 같은 톤(--bg) - 창틀(chrome)끼리는 통일하고, 메인 화면
+     쪽만 --surface로 살짝 밝게 띄워서 구역이 갈라져 보이게 한다(실제로
+     지적받음: 사이드바와 메인이 명암 차이 없이 붙어 보임). */
+  background: var(--bg);
+}
+
+.nav-btn {
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 4px 8px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  min-height: 0;
+  position: relative;
+}
+.nav-btn:hover { background: var(--hairline-hover); color: var(--ink-2); border: none; }
+.nav-btn.active { background: var(--accent-tint); color: var(--accent); }
+.nav-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-btn span { font-size: 12px; text-align: center; }
+.nav-btn .live-dot {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.sidebar-spacer { flex: 1 1 auto; }
+
+.circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  min-height: 0;
+  margin: 3px 0;
+}
+.circle-btn:hover { background: var(--hairline-hover); color: var(--ink-2); }
+.circle-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+/* --------------------------------------------------------- 콘텐츠 */
+
+#content {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--content-bg);
+}
+
+#content-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 24px 14px;
+}
+#content-header img { width: 57px; height: 57px; object-fit: contain; }
+#content-title { font-size: 30px; font-weight: 700; }
+#content-subtitle { font-size: 14px; color: var(--muted); margin-top: 2px; }
+#content-subtitle:empty { display: none; }
+
+#page-generate, #page-upload, #page-log {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  /* 옛 PySide6 버전(QFrame#sectionBox)의 카드 왼쪽 액센트 띠를 그대로
+     이식(실제로 요청받음, "예전에 있던 거 다시 넣어달라") - 색은
+     --card-accent(테마별 정의, 위 :root 블록들 참고)를 쓴다. */
+  border-left: 3px solid var(--card-accent);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  flex: 0 0 auto;
+}
+/* "대상 도면 입력" 카드가 남는 세로 공간을 흡수하되(실제로 요청받음),
+   그 공간을 줄 사이 간격이 아니라 도면/과거용접조건표 박스 자체를
+   키우는 데 쓴다(간격을 늘렸다가 지적받음 - 간격은 줄이고 그만큼
+   박스를 키우라고 함). 사양표 줄은 원래 크기 그대로 고정. */
+#doc-input-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  /* min-height:0이 없으면 flex 아이템의 기본 min-height는 auto(=내용
+     크기)라, 카드가 뷰포트 남은 공간보다 내용이 많아지는 순간 그 내용
+     크기만큼 카드 자체가 커져버려서(아래 .field-row-grow의 min-height:0은
+     카드 안쪽 줄에만 적용되고 카드 자신에는 안 먹힘) 결국 #page-generate
+     전체가 스크롤됐다(실제로 지적받음 - 도면 여러 개 넣었더니 화면
+     스크롤바가 생김). 카드 자체도 min-height:0을 줘야 부모가 배당한
+     높이 안으로 눌리고, 그 안에서 각 줄이 내부 스크롤을 하게 된다.
+     overflow:hidden도 같이 줘야 한다 - min-height:0만으론 카드가
+     "줄어들 수 있다"는 것만 허용할 뿐, 기본값인 overflow:visible에서는
+     자식이 배당량을 넘기면 카드가 그냥 넘친 만큼 계속 커진다(실제로
+     30개 넣어서 재현함) - hidden으로 카드 크기를 부모가 배당한 만큼으로
+     확정해야, 안쪽 각 줄의 overflow-y:auto가 실제로 스크롤을 맡는다. */
+  min-height: 0;
+  overflow: hidden;
+}
+/* 업로드 탭도 같은 이유(남는 세로 공간을 카드가 흡수) - 여기선 늘어난
+   공간을 진단 결과 로그 박스가 먹는다. 2번 카드(확인 후 넣기)는
+   고정 크기 그대로 아래에 붙는다. */
+#upload-diag-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+#upload-diag-output {
+  flex: 1 1 auto;
+  max-height: none;
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 8px;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.field-row:last-child { margin-bottom: 0; }
+.field-row-grow {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* 파일이 많이 쌓이면(도면 여러 개, 사양표 칸 여러 줄) 박스가 한없이
+   늘어나면서 카드 전체가 밀려 화면 스크롤바가 생겼다(실제로 지적받음 -
+   지금 보이는 도면/사양표/과거용접조건표 비율은 그대로 유지하고 싶어함).
+   min-height:0(위)이 이미 있어서 flex-grow가 내용 크기가 아니라 남는
+   공간만큼만 박스를 늘리게 되고, 거기에 overflow-y:auto를 얹으면 박스
+   자체 크기(=지금 비율)는 그대로인 채 넘치는 내용만 안에서 스크롤된다. */
+.field-row-grow .drop-zone {
+  align-self: stretch;
+  height: auto;
+  min-height: 46px;
+  overflow-y: auto;
+}
+/* 업로드 탭의 드롭존은 다른 카드에 있어서 위 flex-grow 그룹에 안
+   끼지만, 최소 높이는 맞춰서 "박스 크기 통일" 해달라는 요청대로
+   비슷한 느낌을 준다. */
+#dz-upload { min-height: 46px; }
+.field-label {
+  flex: 0 0 108px;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* 어떤 확장자를 받는지 라벨 아래에 작게 붙인다(실제로 요청받음) - 찾아보기
+   창 필터랑 같은 목록(app.js의 browse()/browseDocSpec() 참고). */
+.field-label-ext {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--faint);
+  margin-top: 2px;
+}
+
+/* 드롭존 - 비어있으면 촘촘한 점선, 파일 있으면 실선(has-files) */
+.drop-zone {
+  flex: 1 1 auto;
+  min-height: 56px;
+  border-radius: var(--radius);
+  border: 1.5px dashed var(--dash-border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--faint);
+  font-size: 14px;
+  cursor: pointer;
+}
+/* 저장 폴더 칸은 파일을 여러 개 담는 드롭존이 아니라 경로 한 줄만
+   보여주는 곳이라, 기본 드롭존 최소높이(56px)를 그대로 쓰면 바로 아래
+   Tesseract 카드(버튼 한 줄짜리)보다 쓸데없이 커 보였다(실제로
+   지적받음) - 버튼과 같은 높이로 맞춘다. */
+#dz-output { min-height: 32px; padding: 6px 12px; }
+
+.drop-zone.has-files {
+  border-style: solid;
+  border-color: var(--line-strong);
+  color: var(--ink-2);
+  flex-wrap: wrap;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+.drop-zone.drag-over { border-color: var(--accent); background: var(--accent-tint-weak); }
+.drop-zone svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; flex: 0 0 auto; }
+
+/* 도면별 사양표 줄(app.js renderDocSpecRows) - 도면 이름 + 그 도면 전용
+   미니 드롭존 + 찾아보기, 도면 개수만큼 세로로 쌓인다. */
+/* 도면이 여러 개면 사양표 줄도 같이 늘어나는데, 위 .field-row-grow와
+   같은 이유로 min-height:0 + overflow-y:auto를 줘서 이 칸이 배당받은
+   높이 안에서만 늘고 그 이상은 내부 스크롤로 처리한다(비율 유지 목적,
+   실제로 요청받음). */
+#doc-spec-rows { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-y: auto; }
+/* flex-shrink:0이 없으면 #doc-spec-rows가 배당받은 높이보다 줄 수가
+   많을 때 스크롤 대신 각 줄이 찌그러들어 채워졌다(실제로 확인함) -
+   줄 높이를 고정해서 진짜로 넘치게(overflow) 만들어야 스크롤이 된다. */
+.doc-spec-row { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.doc-spec-row-name {
+  flex: 0 0 150px;
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drop-zone-mini { min-height: 44px; font-size: 13px; }
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--hairline-hover);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 6px 3px 8px;
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 100%;
+}
+.file-chip .chip-remove {
+  border: none;
+  background: transparent;
+  color: var(--faint);
+  min-height: 0;
+  padding: 0 2px;
+  font-size: 16px;
+  line-height: 1;
+}
+.file-chip .chip-remove:hover { color: var(--err); border: none; background: transparent; }
+
+.chip-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: var(--sunken);
+  cursor: zoom-in;
+}
+
+/* 최근 목록은 최신 3개만 화면에 그린다(app.js의 MAX_VISIBLE_RECENT) -
+   스크롤도 여러 줄도 없이 항상 한 줄에 딱 맞게 끝난다(실제로 요청받음). */
+#recent-docs-list, #recent-specs-list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.recent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 14px;
+  color: var(--ink-2);
+  min-height: 0;
+  max-width: 240px;
+  flex-shrink: 0;   /* 한 줄로 눕히면서(nowrap) 이게 없으면 칸이 좁아질 때 글자가 찌그러진다 */
+}
+.recent-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-chip:hover { border-color: var(--accent); color: var(--ink); }
+
+.browse-btn {
+  flex: 0 0 auto;
+  min-width: 128px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+/* 기본 button:hover(옅은 배경만 바뀜)로는 눈에 잘 안 띄어서(실제로
+   지적받음) 테두리도 accent로 같이 바꿔 확실히 눈에 띄게 한다. */
+.browse-btn:hover { border-color: var(--accent); color: var(--ink); }
+
+.status-row { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+.status-dot.checking { background: var(--muted); }
+.status-dot.connected { background: var(--ok); }
+.status-dot.disconnected { background: var(--err); }
+.status-text { font-size: 14px; color: var(--ink-2); flex: 1 1 auto; }
+
+/* ------------------------------------------------------- 업로드 탭 전용 */
+
+.text-input {
+  flex: 1 1 auto;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 14px;
+}
+.text-input::placeholder { color: var(--faint); }
+.text-input:read-only { color: var(--muted); }
+.text-input:disabled { color: var(--faint); background: var(--disabled-bg); }
+
+.log-box {
+  min-height: 200px;
+  max-height: 320px;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-family: Consolas, "D2Coding", monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-2);
+  cursor: pointer;
+  margin-top: 4px;
+}
+.checkbox-row input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; }
+.checkbox-row input[type="checkbox"]:disabled { cursor: default; }
+.checkbox-row:has(input:disabled) { color: var(--faint); cursor: default; }
+
+#upload-commit-btn {
+  min-width: 140px;
+  min-height: 32px;
+  border: none;
+  border-radius: 9px;
+  background: var(--primary-fill);
+  color: var(--primary-text);
+  font-weight: 600;
+  padding: 0 18px;
+}
+#upload-commit-btn:hover { background: var(--primary-fill-hover); }
+#upload-commit-btn:disabled { background: var(--primary-fill-disabled); color: var(--primary-text-disabled); }
+
+#upload-diagnose-btn { min-width: 100px; }
+
+/* --------------------------------------------------------- 실행 로그 탭 */
+
+.focus-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  min-height: 100%;
+}
+/* 3D 미리보기가 떠 있을 때는 그 아래 남는 공간 전체를 기준으로 세로
+   중앙정렬하던 게(위 justify-content: center) 미리보기와 스테퍼 사이에
+   불필요하게 큰 여백을 만들었다(실제로 지적받음) - 미리보기가 보이는
+   동안만 위쪽에 붙이고, 미리보기가 없을 때(실행 전 등)는 원래대로 화면
+   전체 중앙정렬을 유지한다. */
+#page-log:has(#log-preview:not([hidden])) .focus-wrap {
+  justify-content: flex-start;
+  padding-top: 16px;
+}
+
+.stepper { display: flex; align-items: flex-start; }
+.step { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 128px; }
+.step-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  /* --ink-2도 여전히 회색 기가 있다고 지적받음 - 중요한 문구(숫자,
+     라벨)는 회색 계열 말고 아예 --ink(검정)로 고정. */
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.step.done .step-circle { border-color: var(--ok); color: var(--ok); background: var(--ok-tint); }
+.step.active .step-circle { border-color: var(--step-active); color: var(--step-active); background: var(--step-active-tint); box-shadow: 0 0 0 5px var(--step-active-tint); }
+.step.err .step-circle { border-color: var(--err); color: var(--err); background: var(--err-tint); }
+.step-label { font-size: 14px; color: var(--ink); font-weight: 600; text-align: center; }
+.step.active .step-label { color: var(--ink); font-weight: 600; }
+.step.done .step-label, .step.err .step-label { color: var(--ink); }
+.step-connector { height: 2px; width: 56px; background: var(--line-strong); margin-top: 18px; }
+.step-connector.done { background: var(--ok); }
+
+/* 퍼센트 숫자와 문서명 사이는 margin이 아니라 gap으로 띄운다 - 음수 마진으로
+   붙였다가 실기 화면에서 겹쳐 보이는 문제가 있었다(실제로 겪음). */
+.focus-summary { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; }
+
+/* 진행률 막대 - 퍼센트 숫자를 따로 크게 띄우던 것 대신, 막대 자체를 크고
+   화면 폭 꽉 차게 키운 뒤 퍼센트 글자를 그 안에 얹었다(실제로 지적받음:
+   막대가 좁고 옆에 여백이 남았었다). */
+.progress-bar {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--progress-gradient);
+  transition: width 0.25s ease;
+}
+.progress-bar-percent {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.progress-bar-percent span { font-size: 14px; color: inherit; opacity: 0.75; font-weight: 600; margin-left: 2px; }
+
+/* .focus-summary가 진행률 바를 꽉 채우려고 align-items: stretch로 바뀌면서
+   (다른 자식인) 이 라벨도 같이 늘어나 왼쪽부터 꽉 채워졌다 - text-align:
+   center는 그 늘어난 박스 "안에서만" 가운데였지 박스 자체가 페이지
+   가운데 있던 게 아니었다(실제로 지적받음). align-self로 이 요소만
+   다시 가운데 정렬한다. */
+.focus-doc { font-size: 14px; color: var(--muted); text-align: center; max-width: 480px; align-self: center; }
+
+/* 도면을 2개 이상 동시에 처리할 때만 보인다(app.js renderDocList) - 위
+   스테퍼/진행바는 이 중 하나("포커스한" 도면)만 보여주므로, 나머지
+   도면은 여기서 대기/처리중/완료/오류/재시도 상태만 확인한다. */
+#doc-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  /* 5줄까지는 스크롤 없이 한눈에 보이고, 그 이상은 스크롤(실제로 요청받음) -
+     행 높이(패딩 7px*2 + 글자 ~16px = 30px)*5 + 줄 사이 간격(4px)*4 */
+  max-height: 166px;
+  overflow-y: auto;
+}
+.doc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.doc-row-focused { border: 1px solid var(--line-strong); }
+.doc-row-clickable { cursor: pointer; }
+.doc-row-clickable:hover { background: var(--btn-hover-bg); }
+.doc-row-name { flex: 1 1 auto; min-width: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-row-sub { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+.doc-row-status { flex: 0 0 auto; font-weight: 600; }
+.doc-row-pending .doc-row-status { color: var(--faint); }
+.doc-row-running .doc-row-status { color: var(--accent); }
+.doc-row-done .doc-row-status { color: var(--ok); }
+.doc-row-error .doc-row-status { color: var(--err); }
+.doc-row-requeued .doc-row-status { color: var(--warn); }
+
+.focus-toggle {
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  min-height: 0;
+  padding: 2px 4px;
+}
+.focus-toggle:hover { background: transparent; color: var(--accent); border: none; }
+
+/* 3D 미리보기(#log-preview)와 가로 폭을 맞춘다 - 둘 다 #page-log 폭
+   그대로 쓰면 같은 너비가 된다(예전엔 640px로 좁게 막혀 있었음, 실제로
+   지적받음). */
+.focus-log { width: 100%; }
+
+#log-view {
+  min-height: 120px;
+  max-height: 260px;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-family: Consolas, "D2Coding", monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+/* 요약(단계 완료/오류)과 상세(진행 중 잡다한 메시지)를 톤으로 갈랐다
+   (UI 리뷰에서 지적됨 - raw 로그 그대로 노출되는 느낌) - 완료/오류
+   줄은 굵고 살짝 크게 도드라지고, 나머지 진행 메시지는 더 작고 옅게
+   가라앉혀서 눈이 자연스럽게 중요한 줄로 간다. 메시지 문구 자체(파이프
+   라인 내부 용어)는 손 안 댔다 - 이건 별도 작업. */
+#log-view .line { color: var(--muted); font-size: 13px; }
+#log-view .line.ok { color: var(--ok); font-weight: 600; font-size: 14px; }
+#log-view .line.err { color: var(--err); font-weight: 600; font-size: 14px; }
+
+#log-bottom-row { display: flex; gap: 8px; }
+
+#bottom-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#run-btn {
+  min-width: 90px;
+  min-height: 34px;
+  border: none;
+  border-radius: 9px;
+  background: var(--primary-fill);
+  color: var(--primary-text);
+  font-weight: 600;
+  padding: 0 20px;
+}
+#run-btn:hover { background: var(--primary-fill-hover); }
+#run-btn:disabled { background: var(--primary-fill-disabled); color: var(--primary-text-disabled); }
+
+#cancel-btn {
+  min-width: 90px;
+  min-height: 34px;
+  border-radius: 9px;
+  color: var(--cancel-text);
+  border: 1px solid var(--cancel-border);
+  background: transparent;
+  padding: 0 20px;
+}
+#cancel-btn:hover { background: var(--cancel-hover-bg); }
+/* ID 선택자라 button:disabled보다 우선순위가 높아서, 여기서 직접 안 죽이면
+   비활성 상태에서도 색이 그대로 남아 눌리는 것처럼 보인다(실제로 지적받음). */
+#cancel-btn:disabled { opacity: 0.4; cursor: default; }
+#cancel-btn:disabled:hover { background: transparent; }
+
+/* 취소(빨강)만큼 위험하진 않지만(입력 지우는 거지 실행 중단이 아님)
+   그냥 회색 버튼이라 존재감이 없었다(실제로 지적받음) - warn 톤으로
+   "되돌릴 수 없는 정리 동작"이라는 느낌만 살짝 준다. */
+#reset-btn {
+  min-width: 170px;
+  min-height: 34px;
+  border-radius: 9px;
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  background: transparent;
+  padding: 0 20px;
+}
+#reset-btn:hover { background: var(--warn-tint); }
+
+#open-report-btn, #open-folder-btn {
+  min-width: 160px;
+  min-height: 34px;
+  border-radius: 9px;
+  font-weight: 600;
+  padding: 0 18px;
+}
+#open-report-btn { background: var(--report-fill); color: var(--report-text); border: none; }
+#open-report-btn:hover { background: var(--report-fill-hover); }
+#open-folder-btn { background: transparent; color: var(--folder-text); border: 1px solid var(--folder-border); }
+#open-folder-btn:hover { background: var(--folder-hover-bg); }
+/* 둘 다 ID 선택자라 button:disabled보다 우선순위가 높다 - 같은 이유로
+   여기서 직접 죽여야 비활성 상태가 실제로 흐리게 보인다. */
+#open-report-btn:disabled, #open-folder-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#open-report-btn:disabled:hover, #open-folder-btn:disabled:hover {
+  background: transparent;
+}
+#open-report-btn:disabled:hover { background: var(--report-fill); }
+
+/* --------------------------------------------------------- 3D 미리보기 */
+/* 실행 로그 페이지 상단에 인라인으로 붙는다(버튼으로 여는 팝업이 아니다 -
+   실제로 지적받음: 실행 중에 바로 보여야 의미가 있다). 배경은 --viewer-bg
+   토큰으로 테마를 따라간다(다크는 짙게, 라이트는 밝게) - three.js 씬의
+   scene.background도 app.js에서 같은 토큰 값으로 맞춰 갱신한다. */
+#log-preview {
+  flex: 0 0 260px;
+  position: relative;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--viewer-bg);
+}
+#viewer-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+#viewer-canvas:active { cursor: grabbing; }
+/* 실행 시작 직후 ~3초간 뜨는 스플래시 - CATIA 같은 무거운 소프트웨어가
+   뜰 때 로고 스플래시 보여주는 것처럼, 형상이 준비되기 전 빈 화면 대신
+   앱 아이콘을 잠깐 보여준다(실제로 요청받음). */
+#viewer-splash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--viewer-bg);
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+#viewer-splash.hide { opacity: 0; pointer-events: none; }
+#viewer-splash img { width: 84px; height: 84px; object-fit: contain; opacity: 0.92; }
+/* 로딩 배지(회전하는 3D 아이콘)가 박스 가운데를 이미 차지해서, 문구는
+   가운데(옛날처럼)가 아니라 아래쪽에 둔다 - 겹치지 않게. */
+#viewer-status {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  color: #818b9a;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------- 화면 설명 오버레이 */
+/* 다크/라이트 어느 테마든 항상 짙은 스포트라이트 느낌을 그대로 쓴다(색
+   리터럴 고정) - 화면 위에 떠서 강조해야 하는 요소라 배경과 대비가
+   확실해야 한다(gui/resources/style_light.qss의 튜토리얼 규칙과 같은 이유). */
+
+#tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+}
+
+/* 어둡게 덮는 막을 여기(테두리 요소)의 box-shadow로 만든다 - #tutorial-highlight
+   자기 자신은 target 자리에 딱 맞게 뚫려 있고, spread 9999px짜리 그림자가
+   화면 전체를 덮는 "구멍 뚫린 스포트라이트" 트릭이다. 예전엔 #tutorial-overlay
+   전체에 반투명 검은 배경을 깔았는데, 그러면 테두리 안쪽(가리키는 요소
+   자체, 옆 라벨 글자)까지 같이 어두워져서 강조가 잘 안 느껴졌다(실제로
+   지적받음) - 이 방식은 가리키는 자리만 원래 밝기 그대로 뚫려서 보인다. */
+#tutorial-highlight {
+  position: absolute;
+  border: 3px solid #79c3d6;
+  border-radius: 8px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+/* 튜토리얼이 가리키는 칸의 field-label도 같이 강조 - 색만으론 눈에 덜
+   띄어서(실제로 지적받음) 굵게도 같이 준다. 위 구멍 뚫기 덕에 이 글자
+   자체도 이제 막에 안 덮인다. */
+.field-label.tutorial-label-active {
+  color: #79c3d6;
+  font-weight: 700;
+}
+
+#tutorial-callout {
+  position: absolute;
+  min-width: 200px;
+  background: #1b1f27;
+  border: 1px solid #79c3d6;
+  border-radius: 10px;
+  color: #eef1f5;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#tutorial-nav {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#tutorial-counter { color: #c3cad4; font-size: 14px; }
+
+.tutorial-nav-btn {
+  background: #1b1f27;
+  color: #eef1f5;
+  border: 1px solid #79c3d6;
+  border-radius: 9px;
+  min-height: 30px;
+  padding: 0 14px;
+}
+.tutorial-nav-btn:hover { background: #20242d; }
+.tutorial-nav-btn:disabled { color: rgba(238, 241, 245, 0.35); border-color: rgba(121, 195, 214, 0.35); }
+
+#tutorial-close {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  background: transparent;
+  color: #eef1f5;
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  border-radius: 9px;
+  min-height: 28px;
+  padding: 0 10px;
+}
+#tutorial-close:hover { background: rgba(255, 255, 255, 0.08); }
+
+/* 사양표 캡처 이미지 크게 보기 - 배경 클릭이나 닫기 버튼으로 닫힘 */
+#alert-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#alert-modal-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  padding: 20px;
+  max-width: 420px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+#alert-modal-top { display: flex; gap: 14px; align-items: flex-start; }
+#alert-modal-actions { display: flex; justify-content: flex-end; }
+#alert-modal-icon {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--err);
+  color: var(--err);
+  background: var(--err-tint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 15px;
+}
+#alert-modal-card.kind-warn #alert-modal-icon {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: var(--warn-tint);
+}
+#alert-modal-body { flex: 1 1 auto; min-width: 0; }
+#alert-modal-title {
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+#alert-modal-title:empty { display: none; }
+#alert-modal-message {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line;
+  word-break: break-all;
+}
+#alert-modal-ok {
+  min-width: 64px;
+  min-height: 34px;
+  border: none;
+  border-radius: 9px;
+  background: var(--primary-fill);
+  color: var(--primary-text);
+  font-weight: 600;
+  padding: 0 16px;
+}
+#alert-modal-ok:hover { background: var(--primary-fill-hover); }
+
+#image-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  cursor: zoom-out;
+}
+#image-lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; cursor: default; }
+#image-lightbox-close {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  background: transparent;
+  color: #eef1f5;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0;
+  min-height: 0;
+}
+#image-lightbox-close:hover { background: rgba(255, 255, 255, 0.12); }
+
+[hidden] { display: none !important; }

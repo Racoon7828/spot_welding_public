@@ -1,0 +1,50 @@
+# 설치 순서 (이 순서를 지켜야 한다)
+#
+# 1) conda-forge로 본체 설치
+#      conda install -c conda-forge pythonocc-core openpyxl pillow scipy pandas
+#
+#    (2026-09 확인: OCC.Display.OCCViewer.Viewer3d는 window_handle 없이
+#    쓰면 InitOffscreen()으로 가서 Qt 바인딩 없이도 동작한다 - PySide6/PyQt를
+#    아예 안 깔고 실제로 판넬 이미지 렌더링까지 검증함. 그래서 PySide6를
+#    뺐다 - Qt DLL 버전 안 맞아서 깨지던 예전 설치 문제도 같이 사라진다.)
+#
+# 2) PaddleOCR을 쓰려면(권장 - 사양표 인식 정확도가 크게 오른다) 먼저
+#    numpy를 내리고 BLAS를 openblas로 바꾼다:
+#      conda install -c conda-forge "numpy<2.4" "libblas=*=*openblas"
+#
+#    - numpy<2.4 : paddlex가 numpy<2.4를 요구한다. 미리 안 맞춰두면 pip이
+#      conda numpy를 교체하려다 "no RECORD file"로 설치가 통째로 실패한다.
+#    - openblas  : conda의 mkl과 paddle 번들 mklml.dll이 부딪혀서 paddle이
+#      import는 되는데 런타임에 죽는다(mklml.dll 관련 PreconditionNotMet).
+#      BLAS를 openblas로 바꾸면 해결된다. 둘 다 실제로 겪고 확인한 내용이다.
+#
+# 3) 그 다음 pip으로 PaddleOCR 설치
+#      pip install paddlepaddle paddleocr
+#
+#    확인: python -c "import sys;sys.path.insert(0,'condition_engine');
+#          import spec_image_reader as s;print(s.get_ocr_backend_status())"
+#    -> paddle_available: True 여야 실제로 쓰이는 것이다. False면 코드가
+#       조용히 Tesseract 단독으로 폴백하므로 정확도가 낮아진다.
+
+pythonocc-core  # IGES 파일 파싱 + 판넬 이미지 렌더링 (extraction/iges_parser.py, offscreen_render.py). conda-forge 전용, pip 휠 없음
+pywebview       # 새 GUI - HTML/CSS/JS + 얇은 Python 브리지(gui/app.py). pip 전용, Windows에선
+                # 기본으로 EdgeWebView2(Edge Chromium 엔진)를 쓴다 - Windows 10/11엔 보통 이미 깔려있다
+psutil          # 도면 여러 개 동시 처리 시 시스템 메모리 사용률 감시(gui/subprocess_runner.py,
+                # gui/worker.py) - 없으면 동시 처리 기능이 메모리 감시 없이(HARD_MAX 상한만으로) 돈다
+openpyxl        # 엑셀 읽기/쓰기 (조건 DB, 용접조건표 생성)
+pandas          # BOM 엑셀 읽기 (run_iges_xcaf.py의 --bom 옵션). GUI 경로에선 안 쓴다
+Pillow          # 판넬 이미지 자동 크롭 (condition_engine/image_manager.py). 없어도 앱은 동작하고 이미지 기능만 꺼짐
+scipy           # 판넬 이미지 배경 제거 시 연결 성분 분석 (condition_engine/image_manager.py, ndimage.label). 순수 파이썬 픽셀 반복 대신 써서 속도 확보
+opencv-python   # 사양표 캡처 이미지 전처리/표 선 검출 (완전 로컬)
+pytesseract     # Tesseract OCR Python 연결 (완전 로컬). Tesseract 본체가 안 잡히면 GUI
+                # 생성 탭에 "설치" 카드가 자동으로 뜬다(gui/tesseract_installer.py)
+
+# 아래 둘은 pip 전용(conda-forge에 없다). 위 "설치 순서" 2)를 먼저 하고 깔 것.
+# 없어도 앱은 동작하지만 Tesseract 단독으로 폴백해 사양표 인식 정확도가 떨어진다
+# (실측: 사양코드 25/27 -> 27/27, PART NO 76/80 -> 80/80, QTY 24/33 -> 45/45).
+paddlepaddle    # PaddleOCR 추론 엔진
+paddleocr       # 사양표 이미지 OCR - 숫자 사이에 낀 영문(841C7, 716E4)과 두 자리 수량(02)을 Tesseract보다 잘 읽는다
+
+# pywin32는 지금 GUI(IGES 파이프라인)에서 안 쓴다 - CATIA COM을 직접
+# 제어하던 이전 방식은 코드 자체가 삭제됐다. 설치 안 해도 된다.
+# pywin32
